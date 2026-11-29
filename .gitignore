@@ -1,0 +1,9 @@
+data/
+runs/
+*.onnx
+*.pt
+!weights/navdet_v8n.pt
+__pycache__/
+results/models/
+.pytest_cache/
+train.log
