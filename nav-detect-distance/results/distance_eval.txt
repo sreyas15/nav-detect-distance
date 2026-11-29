@@ -1,4 +1,0 @@
-method     n  MAE(m)  MAPE(%)
-height    82   0.010     0.10
-ground    42   0.004     0.05
-fused     82   0.008     0.08
