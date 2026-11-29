@@ -4,7 +4,7 @@ python scripts/benchmark.py --models weights/navdet_v8n.pt results/models/navdet
     --images bench_images --imgsz 416
 
 Latency is end-to-end per image (pre-process + inference + NMS), batch size 1,
-after 5 warm-up images; GPU timings are synchronised.
+after 30 warm-up images (cuDNN/CUDA init), median reported; GPU timings are synchronised.
 """
 import argparse, csv, time
 from pathlib import Path
@@ -39,25 +39,28 @@ for w in a.models:
         if w.endswith(".onnx") and dev != "cpu":
             continue  # ONNX Runtime CPU build; use TensorRT / onnxruntime-gpu for GPU INT8
         m = YOLO(w, task="detect")
-        for im in imgs[:5]:
+        for im in (imgs * 4)[:30]:
             m.predict(im, imgsz=a.imgsz, device=dev, half=half, verbose=False)   # warm-up
-        lat = []
+        lat, inf = [], []
         for im in imgs:
             if dev != "cpu":
                 torch.cuda.synchronize()
             t = time.perf_counter()
-            m.predict(im, imgsz=a.imgsz, device=dev, half=half, verbose=False)
+            r = m.predict(im, imgsz=a.imgsz, device=dev, half=half, verbose=False)
             if dev != "cpu":
                 torch.cuda.synchronize()
             lat.append((time.perf_counter() - t) * 1000)
+            inf.append(r[0].speed["inference"])   # model forward only (ms)
         lat = np.array(lat)
         rows.append(dict(model=Path(w).name, device=label, size_mb=round(Path(w).stat().st_size / 1e6, 1),
-                         mean_ms=round(lat.mean(), 1), p95_ms=round(np.percentile(lat, 95), 1),
-                         fps=round(1000 / lat.mean(), 1)))
+                         mean_ms=round(float(lat.mean()), 1), median_ms=round(float(np.median(lat)), 1),
+                         p95_ms=round(float(np.percentile(lat, 95)), 1),
+                         infer_ms=round(float(np.median(inf)), 1),
+                         fps=round(1000 / float(np.median(lat)), 1)))
         print(rows[-1])
 Path(a.csv).parent.mkdir(parents=True, exist_ok=True)
 with open(a.csv, "w", newline="") as f:
     wr = csv.DictWriter(f, fieldnames=rows[0].keys()); wr.writeheader(); wr.writerows(rows)
-print("| model | device | size MB | mean ms | p95 ms | FPS |\n|---|---|---|---|---|---|")
+print("| model | device | size MB | e2e median ms | p95 ms | e2e FPS | model-only ms |\n|---|---|---|---|---|---|---|")
 for r in rows:
-    print(f"| {r['model']} | {r['device']} | {r['size_mb']} | {r['mean_ms']} | {r['p95_ms']} | {r['fps']} |")
+    print(f"| {r['model']} | {r['device']} | {r['size_mb']} | {r['median_ms']} | {r['p95_ms']} | {r['fps']} | {r['infer_ms']} |")

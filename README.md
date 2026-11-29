@@ -5,7 +5,7 @@
 
 Detects navigation-relevant objects (**cone, barrier, stop sign**), estimates each object's
 distance from the camera using pinhole-camera geometry, annotates boxes as `Cone, 1.5m` /
-`Stop Sign, 3.2m`, and compares edge optimisations (INT8 quantisation, pruning) with CPU FPS.
+`Stop Sign, 3.2m`, and compares edge optimisations (INT8 quantisation, pruning) with CPU and GPU FPS.
 
 ## Contact
 
@@ -25,7 +25,7 @@ distance from the camera using pinhole-camera geometry, annotates boxes as `Cone
 | INT8 quantisation (ONNX Runtime) | **43 FPS vs 26 FPS** FP32 on CPU, mAP50 0.785 vs 0.792 |
 | Pruning (30% L1) | no speedup on CPU, mAP50 0.780 (no fine-tune after pruning) |
 | Extra credit | Bird's-eye view via ground-plane homography (`navdet/bev.py`) |
-| GPU FPS | Benchmark script and Colab notebook are included (`notebooks/gpu_benchmark.ipynb`); see the *GPU FPS* section |
+| GPU FPS | RTX 4060 Laptop: 163 FPS (FP32) and 155 FPS (FP16) end to end, vs 33 FPS on the same laptop's CPU |
 | Not done | Epipolar geometry, optical flow, backbone comparison on the fine-tuned data |
 
 ## Data
@@ -88,8 +88,7 @@ measure a few true distances with a tape. Other error sources: object size varia
 | Pruned 30%, no fine-tune | 0.780 | 0.581 | 0.987 | 0.831 | 0.521 | 6.5 | 40.2 | 24.9 |
 
 Per-class columns are AP50 on the full validation split. INT8 gives about 1.7x the FPS of the PyTorch baseline for under 1 point of mAP50. The ONNX and stop-sign differences
-(for example 0.598 vs 0.554) are within noise given 14 stop-sign validation boxes. **GPU FPS was not measured** (no GPU available);
-`scripts/benchmark.py` adds a GPU row automatically when CUDA is present. Raw tables: `results/accuracy_trained.md`, `results/benchmark_trained.md`.
+(for example 0.598 vs 0.554) are within noise given 14 stop-sign validation boxes. GPU FPS is in the *GPU FPS* section below. Raw tables: `results/accuracy_trained.md`, `results/benchmark_trained.md`.
 
 Earlier COCO-only experiments on synthetic scenes (including a YOLOv8n vs YOLOv8s backbone comparison) are in
 `results/accuracy_variants.md` and `results/benchmark.md`: YOLOv8s was about 3x slower than YOLOv8n.
@@ -106,14 +105,15 @@ Earlier COCO-only experiments on synthetic scenes (including a YOLOv8n vs YOLOv8
 The numbers barely move (barrier 0.832 to 0.810), so the leakage was mild. Raw table: `results/accuracy_trained_clean.md`.
 
 ### GPU FPS
-The assignment asks for CPU and GPU FPS. The CPU numbers above were measured on a 2-core cloud machine with no GPU, so GPU numbers are not in the tables yet.
-`scripts/benchmark.py` measures CPU, GPU FP32 and GPU FP16 automatically when CUDA is available, using the 15 raw images in `bench_images/`.
-To produce them: open `notebooks/gpu_benchmark.ipynb` in Google Colab with a T4 GPU, run all cells, and add the printed rows here:
+Measured on a laptop with an NVIDIA GeForce RTX 4060 Laptop GPU (8 GB), fine-tuned YOLOv8n, 416 px, batch 1, PyTorch (no TensorRT). "End-to-end" is per image including pre-processing, inference and NMS; "model-only" is the network forward pass. Earlier runs varied widely because of CPU throttling, so I reran `scripts/benchmark.py` three times under stable conditions. The values below are the median of those three runs, which agreed within about 5 percent.
 
-| model | device | mean ms | FPS |
+| device | end-to-end FPS | end-to-end ms | model-only ms |
 |---|---|---|---|
-| navdet_v8n.pt | gpu-fp32 | _to be filled after the Colab run_ | |
-| navdet_v8n.pt | gpu-fp16 | _to be filled after the Colab run_ | |
+| CPU (same laptop) | 32.7 | 30.5 | 29.1 |
+| GPU FP32 | 163.5 | 6.1 | 4.7 |
+| GPU FP16 | 155.3 | 6.4 | 5.0 |
+
+The GPU is about 5x faster than the CPU end to end. FP16 gave no gain over FP32 for a model this small. The INT8 and pruning comparison above was measured on a separate 2-core cloud machine without a GPU, so its absolute numbers should not be compared with this table. `notebooks/gpu_benchmark.ipynb` runs the same benchmark on a Colab GPU.
 
 ### Examples
 `results/annotated_real/` holds detections on validation images with `Cone, x m` labels and bird's-eye views (`*_bev.jpg`); see the distance caveat above.
