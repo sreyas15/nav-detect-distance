@@ -1,6 +1,6 @@
 # Object Detection + Distance Estimation for Robotics Navigation
 
-**Author:** Rithikkaa Suresh Jyothi Bai
+**Author:** Sreyas Sanil Kumar
 **Assignment:** Machine Learning position, ERIC Robotics
 
 Detects navigation-relevant objects (**cone, barrier, stop sign**), estimates each object's
@@ -11,7 +11,7 @@ distance from the camera using pinhole-camera geometry, annotates boxes as `Cone
 
 | | |
 |---|---|
-| Name | Rithikkaa Suresh Jyothi Bai |
+| Name | Sreyas Sanil Kumar |
 | Phone | 8637411067 |
 | Email | sreyas1508@gmail.com |
 | GitHub | [sreyas15](https://github.com/sreyas15) |
